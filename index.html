@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X MOD AI - WIN LOSS FIXED</title>
+    <style>
+        :root { --neon: #a855f7; --cyan: #00ffff; --magenta: #ff00ff; --green: #22c55e; --red: #ef4444; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', sans-serif; background: #000; }
+        #bg-frame { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: none; z-index: 1; }
+
+        #predictionBox {
+            position: absolute; top: 15px; right: 15px; width: 210px; 
+            background: rgba(10, 10, 25, 0.98); border-radius: 12px; 
+            border: 2px solid var(--neon); box-shadow: 0 0 15px var(--neon);
+            z-index: 99999; color: white;
+        }
+
+        .header { background: linear-gradient(90deg, #4c1d95, #7e22ce); padding: 8px; border-radius: 10px 10px 0 0; font-size: 11px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; cursor: move; }
+        .content { padding: 10px; text-align: center; }
+        
+        .stat-row { display: flex; justify-content: space-around; margin-bottom: 8px; font-size: 10px; background: rgba(255,255,255,0.05); padding: 5px; border-radius: 5px; }
+        .win { color: var(--green); text-shadow: 0 0 5px var(--green); }
+        .loss { color: var(--red); text-shadow: 0 0 5px var(--red); }
+
+        .main-display { background: rgba(0,0,0,0.6); padding: 12px; border-radius: 8px; border: 1px solid rgba(0, 255, 255, 0.3); margin: 8px 0; }
+        #bsText { font-size: 32px; font-weight: 900; margin: 0; letter-spacing: 2px; }
+        
+        #period-display { font-size: 10px; color: #94a3b8; margin-bottom: 4px; font-family: 'Courier New', monospace; display: block; font-weight: bold; }
+        .timer-row { font-size: 11px; color: var(--cyan); margin-bottom: 8px; font-weight: bold; }
+        
+        #history-log { font-size: 9px; color: #94a3b8; text-align: left; height: 70px; overflow-y: auto; border-top: 1px solid #334155; padding-top: 5px; margin-top: 5px; }
+        .log-item { border-bottom: 1px solid #1e293b; padding: 4px 0; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+<iframe id="bg-frame" src="https://hgnice.top/#/register?invitationCode=88153408348"></iframe>
+
+<div id="predictionBox">
+    <div class="header" id="dragHandle">
+        <span>  ✨X-MOD PREMIUM✨</span>
+        <span onclick="toggleMin()" style="cursor:pointer;">[—]</span>
+    </div>
+    
+    <div class="content">
+        <div class="stat-row">
+            <span>WIN: <b id="winCount" class="win">0</b></span>
+            <span>LOSS: <b id="lossCount" class="loss">0</b></span>
+        </div>
+
+        <span id="period-display">WAITING FOR DATA...</span>
+        <div class="timer-row">TIMER: <span id="timer">00s</span></div>
+
+        <div class="main-display">
+            <h1 id="bsText">WAIT</h1>
+            <div id="trend-label" style="font-size: 8px; color: #8b5cf6; margin-top: 4px; font-style: italic;">Syncing...</div>
+        </div>
+        
+        <div id="history-log"></div>
+    </div>
+</div>
+
+<script>
+let winCount = 0, lossCount = 0;
+let predictionMap = new Map(); // Store predictions for specific periods
+
+async function fetchAndProcess() {
+    try {
+        const response = await fetch("https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json");
+        const data = await response.json();
+        const list = data.data.list;
+        
+        const latestEntry = list[0];
+        const latestPeriod = latestEntry.issueNumber;
+        const actualResult = parseInt(latestEntry.number) >= 5 ? "BIG" : "SMALL";
+
+        // ১. উইন-লস চেক লজিক (নিখুঁত করার জন্য পিরিয়ড ম্যাচিং)
+        if (predictionMap.has(latestPeriod)) {
+            const predictedValue = predictionMap.get(latestPeriod);
+            if (predictedValue === actualResult) {
+                winCount++;
+                updateLog(latestPeriod, actualResult, "WIN");
+            } else {
+                lossCount++;
+                updateLog(latestPeriod, actualResult, "LOSS");
+            }
+            document.getElementById('winCount').innerText = winCount;
+            document.getElementById('lossCount').innerText = lossCount;
+            predictionMap.delete(latestPeriod); // চেক শেষ হলে ম্যাপ থেকে মুছে ফেলবে
+        }
+
+        // ২. ট্রেন্ড এনালাইসিস (১৫ পিরিয়ড)
+        let history = list.slice(0, 15).map(item => parseInt(item.number) >= 5 ? "BIG" : "SMALL");
+        let bigs = history.filter(x => x === "BIG").length;
+        let smalls = 15 - bigs;
+
+        // ৩. প্রেডিকশন রুলস
+        let nextPred = "";
+        let pattern = "";
+
+        // ড্রাগন প্যাটার্ন চেক
+        if (history[0] === history[1] && history[1] === history[2]) {
+            nextPred = history[0];
+            pattern = "DRAGON DETECTED";
+        } else if (history[0] !== history[1] && history[1] !== history[2]) {
+            nextPred = history[0] === "BIG" ? "SMALL" : "BIG";
+            pattern = "ZIG-ZAG TREND";
+        } else {
+            nextPred = bigs >= smalls ? "BIG" : "SMALL";
+            pattern = "MAJORITY RATIO";
+        }
+
+        // ৪. পরবর্তী পিরিয়ড সেট করা
+        const nextPeriodId = (BigInt(latestPeriod) + 1n).toString();
+        predictionMap.set(nextPeriodId, nextPred); // পরবর্তী পিরিয়ডের জন্য প্রেডিকশন সেভ করে রাখল
+
+        // UI আপডেট
+        document.getElementById("period-display").innerText = "PERIOD: " + nextPeriodId;
+        document.getElementById("bsText").innerText = nextPred;
+        document.getElementById("bsText").style.color = nextPred === "BIG" ? "var(--cyan)" : "var(--magenta)";
+        document.getElementById("bsText").style.textShadow = `0 0 15px ${nextPred === "BIG" ? "var(--cyan)" : "var(--magenta)"}`;
+        document.getElementById("trend-label").innerText = pattern;
+
+    } catch (err) {
+        console.error("Data Fetch Error:", err);
+    }
+}
+
+function updateLog(period, result, status) {
+    const log = document.getElementById("history-log");
+    const item = document.createElement("div");
+    item.className = "log-item";
+    const statusClass = status === "WIN" ? "win" : "loss";
+    item.innerHTML = `
+        <span style="color:#64748b">#${period.slice(-3)} [${result}]</span>
+        <b class="${statusClass}">${status}</b>
+    `;
+    log.prepend(item);
+    if(log.children.length > 8) log.lastChild.remove();
+}
+
+function startTimer() {
+    setInterval(() => {
+        const now = new Date();
+        const sec = now.getSeconds();
+        const rem = (sec < 30) ? (30 - sec) : (60 - sec);
+        document.getElementById("timer").innerText = rem + "s";
+
+        // ড্র শেষ হওয়ার ৪ সেকেন্ড পর ডেটা নিবে যাতে API নিশ্চিতভাবে আপডেট হয়
+        if (rem === 26 || rem === 56) {
+            setTimeout(fetchAndProcess, 4000);
+        }
+    }, 1000);
+}
+
+// Draggable UI
+const box = document.getElementById("predictionBox");
+const handle = document.getElementById("dragHandle");
+let isDragging = false, offset = [0,0];
+handle.onmousedown = (e) => { isDragging = true; offset = [box.offsetLeft - e.clientX, box.offsetTop - e.clientY]; };
+document.onmousemove = (e) => { if(isDragging) { box.style.left = (e.clientX + offset[0]) + 'px'; box.style.top = (e.clientY + offset[1]) + 'px'; } };
+document.onmouseup = () => isDragging = false;
+function toggleMin() { box.style.height = box.style.height === "35px" ? "auto" : "35px"; }
+
+fetchAndProcess();
+startTimer();
+</script>
+</body>
+</html>
